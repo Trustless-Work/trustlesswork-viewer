@@ -56,6 +56,15 @@ export const exportEscrowToPDF = (
     if (organized.properties.funded_amount) {
         summaryData.push(["Funded Amount", organized.properties.funded_amount]);
     }
+    if (organized.crossChainDestination) {
+        const cctp = organized.crossChainDestination;
+        summaryData.push([
+            "CCTP Destination",
+            `${cctp.domainName} (${cctp.destinationDomain})`,
+        ]);
+        summaryData.push(["CCTP Mint Recipient", cctp.recipient]);
+        summaryData.push(["CCTP Max Fee", cctp.maxFeeFormatted]);
+    }
 
     autoTable(doc, {
         startY: 60,
@@ -135,6 +144,7 @@ export const exportEscrowToPDF = (
         }
 
         const isMulti = organized.escrowType === "multi-release";
+        const hasCctp = organized.milestones.some((m) => m.crossChainDestination);
         const milestoneHead = [
             [
                 "ID",
@@ -145,6 +155,7 @@ export const exportEscrowToPDF = (
                 "Approvals",
                 "Approved",
                 "Evidence",
+                ...(hasCctp ? ["CCTP Destination", "CCTP Recipient"] : []),
             ],
         ];
 
@@ -153,6 +164,7 @@ export const exportEscrowToPDF = (
                 m.approvals && m.approvals.target > 0
                     ? `${m.approvals.count}/${m.approvals.target}`
                     : "—";
+            const cctp = m.crossChainDestination;
             const row = [
                 String(m.id + 1),
                 m.title,
@@ -162,6 +174,14 @@ export const exportEscrowToPDF = (
                 approvals,
                 m.approved ? "Yes" : "No",
                 m.evidence || "—",
+                ...(hasCctp
+                    ? [
+                          cctp
+                              ? `${cctp.domainName} (${cctp.destinationDomain})`
+                              : "—",
+                          cctp ? cctp.recipient : "—",
+                      ]
+                    : []),
             ];
             return row;
         });

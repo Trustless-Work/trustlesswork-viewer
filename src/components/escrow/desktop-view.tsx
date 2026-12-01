@@ -51,6 +51,7 @@ export const DesktopView = ({ organized }: DesktopViewProps) => {
                 receiver={milestone.receiver}
                 evidence={milestone.evidence}
                 approvals={milestone.approvals}
+                crossChainDestination={milestone.crossChainDestination}
               />
             ))}
           </div>

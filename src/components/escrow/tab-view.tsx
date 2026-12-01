@@ -95,6 +95,7 @@ export const TabView = ({ organized }: TabViewProps) => {
                     receiver={milestone.receiver}
                     evidence={milestone.evidence}
                     approvals={milestone.approvals}
+                    crossChainDestination={milestone.crossChainDestination}
                   />
                 ))}
               </div>

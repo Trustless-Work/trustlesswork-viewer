@@ -10,11 +10,13 @@ import {
   type TrustlineInfo,
 } from "@/lib/trustline";
 import type { NetworkType } from "@/lib/network-config";
+import type { CrossChainDestination } from "@/lib/cctp";
 
 export type EscrowType = "single-release" | "multi-release";
 export type EscrowContractVersion = "v1" | "v2";
 export type EscrowExtractedValue = string | { label: string; url: string };
 export type { TrustlineInfo };
+export type { CrossChainDestination };
 
 export interface EscrowRole {
   key: string;
@@ -44,6 +46,8 @@ export interface ParsedMilestone {
   evidence?: string;
   approvals?: MilestoneApprovals;
   dispute_reason?: string;
+  /** Multi-release: per-milestone CCTP destination when set by the receiver. */
+  crossChainDestination?: CrossChainDestination | null;
 }
 
 export type EscrowFlags = {
@@ -66,6 +70,11 @@ export interface OrganizedEscrowData {
   progress: number;
   escrowType: EscrowType;
   version: EscrowContractVersion;
+  /**
+   * Single-release: escrow-level CCTP destination when the receiver registered one.
+   * Multi-release destinations live on each milestone instead.
+   */
+  crossChainDestination?: CrossChainDestination | null;
 }
 
 /* ---------------- helpers ---------------- */
