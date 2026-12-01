@@ -24,6 +24,10 @@ import type { NetworkType } from "@/lib/network-config";
 import type { OrganizedEscrowData } from "@/mappers/escrow-mapper";
 import { FIELD_TOOLTIPS } from "@/lib/escrow-constants";
 import { InfoTooltip } from "@/components/shared/info-tooltip";
+import { CrossChainDestinationBlock } from "@/components/shared/cross-chain-destination";
+import { CctpChainsSummary } from "@/components/shared/cctp-chain-icon";
+import { collectCctpChainSummary } from "@/lib/cctp";
+import { ADDRESS_CHARS } from "@/lib/format-address";
 
 interface TitleCardProps {
   organized: OrganizedEscrowData;
@@ -133,7 +137,14 @@ export const TitleCard = ({
     properties,
     flags,
     trustline,
+    crossChainDestination,
+    milestones,
   } = organized;
+
+  const cctpChains = collectCctpChainSummary({
+    crossChainDestination,
+    milestones,
+  });
 
   const symbol = trustline.assetCode;
   const amount = properties.amount ?? "0.00";
@@ -195,6 +206,9 @@ export const TitleCard = ({
           {flags.resolved_flag === "True" && (
             <StatusBadge status={flags.resolved_flag} type="resolve" />
           )}
+          {cctpChains.length > 0 ? (
+            <CctpChainsSummary chains={cctpChains} />
+          ) : null}
         </div>
       </div>
 
@@ -225,6 +239,18 @@ export const TitleCard = ({
           />
         ) : null}
       </dl>
+
+      {crossChainDestination ? (
+        <div className="mt-6">
+          <CrossChainDestinationBlock
+            destination={crossChainDestination}
+            variant="card"
+            addressChars={
+              addressSize === "sm" ? ADDRESS_CHARS.sm : ADDRESS_CHARS.lg
+            }
+          />
+        </div>
+      ) : null}
 
       <div className="my-6 border-t border-border" />
 

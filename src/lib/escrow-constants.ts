@@ -148,6 +148,14 @@ export const FIELD_TOOLTIPS: { [key: string]: string } = {
     "RPC history retention limits (~24h default, up to 7 days). For older data, recommend full indexers (e.g. Hubble/BigQuery).",
   contract_events:
     "On-chain escrow events from Soroban RPC (getEvents): init, fund, approve, release, dispute, and related lifecycle topics. Use the external link to open the transaction on Stellar Expert.",
+  cross_chain_destination:
+    "Receiver-registered Circle CCTP destination. On release, the receiver's share is burned on Stellar and minted on this chain. If unset, payout stays on Stellar.",
+  cctp_destination_domain:
+    "Circle CCTP domain of the destination chain (e.g. 6 = Base, 0 = Ethereum).",
+  cctp_mint_recipient:
+    "Wallet that receives minted USDC on the destination chain (EVM 0x… or Solana base58).",
+  cctp_max_fee:
+    "Forwarding fee cap approved by the receiver when setting the destination (Stellar stroops / 7 decimals). Taken from the minted amount by Circle.",
 };
 
 //? Address formatting — prefer formatAddress / ADDRESS_CHARS from @/lib/format-address

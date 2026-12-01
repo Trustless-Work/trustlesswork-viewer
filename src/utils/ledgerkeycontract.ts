@@ -7,14 +7,15 @@ interface EscrowKey {
 }
 
 export interface EscrowValue {
-  i128?: { hi: number | string; lo: number | string };
-  u128?: { hi: number | string; lo: number | string };
+  i128?: string | { hi: number | string; lo: number | string };
+  u128?: string | { hi: number | string; lo: number | string };
   u32?: number;
   u64?: string | number;
   i64?: string | number;
   string?: string;
   address?: string;
   bool?: boolean;
+  bytes?: string;
   vec?: EscrowMapEntry[]; // For nested structures like milestones
   map?: EscrowMapEntry[]; // Ensure map is an array
 }
@@ -48,15 +49,21 @@ function matchesEscrowKey(entry: StorageEntry): boolean {
 /**
  * Build a LedgerKey for persistent ContractData with a Vec[Symbol] key.
  * This is how Soroban DataKey enum variants are stored (e.g. DataKey::Escrow).
+ * Optional `index` appends a U32 (e.g. Multi Release `CrossChainDestination(i)`).
  */
 function buildPersistentEscrowLedgerKey(
   contractId: string,
   keySymbol: string,
+  index?: number,
 ): string {
+  const keyParts = [xdr.ScVal.scvSymbol(keySymbol)];
+  if (typeof index === "number") {
+    keyParts.push(xdr.ScVal.scvU32(index));
+  }
   const ledgerKey = xdr.LedgerKey.contractData(
     new xdr.LedgerKeyContractData({
       contract: new Address(contractId).toScAddress(),
-      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(keySymbol)]),
+      key: xdr.ScVal.scvVec(keyParts),
       durability: xdr.ContractDataDurability.persistent(),
     }),
   );
@@ -230,4 +237,56 @@ export async function getFundedAmount(
   const val = json.result.entries[0]?.dataJson?.contract_data?.val;
   if (!val || typeof val !== "object") return null;
   return val as EscrowValue;
+}
+
+/**
+ * Read optional `DataKey::CrossChainDestination` (CCTP).
+ * - Single Release: unit key `CrossChainDestination`
+ * - Multi Release: `CrossChainDestination(milestoneIndex)`
+ * Soft-fails to null when absent (non-CCTP wasm or unset destination).
+ */
+export async function getCrossChainDestinationRaw(
+  contractId: string,
+  network: NetworkType = "testnet",
+  milestoneIndex?: number,
+): Promise<EscrowValue | null> {
+  const { rpcUrl } = getNetworkConfig(network);
+
+  let keyBase64: string;
+  try {
+    keyBase64 = buildPersistentEscrowLedgerKey(
+      contractId,
+      "CrossChainDestination",
+      milestoneIndex,
+    );
+  } catch {
+    return null;
+  }
+
+  try {
+    const res = await fetch(rpcUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 8675311,
+        method: "getLedgerEntries",
+        params: {
+          keys: [keyBase64],
+          xdrFormat: "json",
+        },
+      }),
+    });
+
+    if (!res.ok) return null;
+
+    const json = await res.json();
+    if (json.error || !json.result?.entries?.length) return null;
+
+    const val = json.result.entries[0]?.dataJson?.contract_data?.val;
+    if (!val || typeof val !== "object") return null;
+    return val as EscrowValue;
+  } catch {
+    return null;
+  }
 }

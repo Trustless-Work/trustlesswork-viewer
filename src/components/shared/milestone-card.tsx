@@ -6,8 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { ADDRESS_CHARS } from "@/lib/format-address";
 import { FIELD_TOOLTIPS, ROLE_PERMISSIONS } from "@/lib/escrow-constants";
 import { MoneyStat } from "@/components/shared/UsdcAmount";
-import type { MilestoneApprovals } from "@/mappers/escrow-mapper";
+import type {
+  CrossChainDestination,
+  MilestoneApprovals,
+} from "@/mappers/escrow-mapper";
 import { InfoTooltip } from "./info-tooltip";
+import { CrossChainDestinationBlock } from "./cross-chain-destination";
+import { CctpChainIcon } from "./cctp-chain-icon";
 
 interface MilestoneProps {
   index: number;
@@ -26,6 +31,7 @@ interface MilestoneProps {
   receiver?: string;
   evidence?: string;
   approvals?: MilestoneApprovals;
+  crossChainDestination?: CrossChainDestination | null;
 }
 
 export const MilestoneCardSkeleton = () => (
@@ -68,6 +74,7 @@ export const MilestoneCard = ({
   receiver,
   evidence,
   approvals,
+  crossChainDestination,
 }: MilestoneProps) => {
   const approvalsLabel =
     approvals && approvals.target > 0
@@ -101,6 +108,12 @@ export const MilestoneCard = ({
           ) : null}
           {resolved_flag ? (
             <StatusBadge status="true" type="resolve" />
+          ) : null}
+          {crossChainDestination ? (
+            <CctpChainIcon
+              domain={crossChainDestination.destinationDomain}
+              size="sm"
+            />
           ) : null}
         </div>
       </div>
@@ -162,8 +175,23 @@ export const MilestoneCard = ({
                 addressChars={ADDRESS_CHARS.md}
               />
             )}
+            {crossChainDestination ? (
+              <CrossChainDestinationBlock
+                destination={crossChainDestination}
+                variant="inline"
+                addressChars={ADDRESS_CHARS.md}
+              />
+            ) : null}
           </div>
         )}
+
+        {!receiver && !signer && !approver && crossChainDestination ? (
+          <CrossChainDestinationBlock
+            destination={crossChainDestination}
+            variant="inline"
+            addressChars={ADDRESS_CHARS.md}
+          />
+        ) : null}
       </div>
     </article>
   );

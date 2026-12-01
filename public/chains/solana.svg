@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <circle cx="16" cy="16" r="16" fill="#000"/>
+  <defs>
+    <linearGradient id="sol" x1="8" y1="8" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00FFA3"/>
+      <stop offset=".5" stop-color="#03E1FF"/>
+      <stop offset="1" stop-color="#DC1FFF"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sol)" d="M10.1 19.6a.6.6 0 0 1 .42-.17h12.86c.27 0 .4.32.22.52l-2.1 2.2a.6.6 0 0 1-.42.18H8.22c-.27 0-.4-.32-.22-.52l2.1-2.21Zm0-9.66a.6.6 0 0 1 .42-.18h12.86c.27 0 .4.33.22.53l-2.1 2.2a.6.6 0 0 1-.42.18H8.22c-.27 0-.4-.33-.22-.53l2.1-2.2Zm13.5 4.73a.6.6 0 0 0-.42-.18H10.32a.6.6 0 0 0-.42.18l-2.1 2.2c-.18.2-.05.53.22.53h12.86a.6.6 0 0 0 .42-.18l2.1-2.2c.18-.2.05-.53-.22-.53Z"/>
+</svg>

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+  getCrossChainDestinationRaw,
   getFundedAmount,
   getLedgerKeyContractCode,
   type EscrowMap,
@@ -14,8 +15,51 @@ import {
 } from "@/mappers/escrow-mapper";
 import { isValidEscrowMap } from "@/lib/resolve-escrow";
 import type { NetworkType } from "@/lib/network-config";
+import { parseCrossChainDestination } from "@/lib/cctp";
 
 const ESCROW_TOAST_ID = "escrow-fetch";
+
+/** CCTP max_fee is stored in Stellar stroops (7 decimals) per contract docs. */
+const CCTP_FEE_DECIMALS = 7;
+
+/**
+ * Soft-enrich organized escrow with CCTP destinations (v2 only).
+ * Never throws — missing keys / non-CCTP wasm leave destinations unset.
+ */
+async function enrichWithCrossChainDestinations(
+  organized: OrganizedEscrowData,
+  contractId: string,
+  network: NetworkType,
+): Promise<OrganizedEscrowData> {
+  if (organized.version !== "v2") return organized;
+
+  if (organized.escrowType === "single-release") {
+    const raw = await getCrossChainDestinationRaw(contractId, network);
+    const destination = parseCrossChainDestination(raw, CCTP_FEE_DECIMALS);
+    if (!destination) return organized;
+    return { ...organized, crossChainDestination: destination };
+  }
+
+  const destinations = await Promise.all(
+    organized.milestones.map((_, index) =>
+      getCrossChainDestinationRaw(contractId, network, index),
+    ),
+  );
+
+  let changed = false;
+  const milestones = organized.milestones.map((milestone, index) => {
+    const destination = parseCrossChainDestination(
+      destinations[index],
+      CCTP_FEE_DECIMALS,
+    );
+    if (!destination) return milestone;
+    changed = true;
+    return { ...milestone, crossChainDestination: destination };
+  });
+
+  if (!changed) return organized;
+  return { ...organized, milestones };
+}
 
 /**
  * Loads raw escrow contract storage and maps it to OrganizedEscrowData for UI.
@@ -61,11 +105,32 @@ export function useEscrowData(
       }
 
       setRaw(data);
-      setOrganized(organizeEscrowData(data, contractId, network, fundedAmount));
+      const base = organizeEscrowData(data, contractId, network, fundedAmount);
+      if (!base) {
+        setOrganized(null);
+        toast.dismiss(ESCROW_TOAST_ID);
+        return;
+      }
+
+      // Show escrow immediately; CCTP enrichment is best-effort and must not block.
+      setOrganized(base);
       toast.success("Escrow loaded", {
         id: ESCROW_TOAST_ID,
         description: "Contract details are ready to view.",
       });
+
+      try {
+        const enriched = await enrichWithCrossChainDestinations(
+          base,
+          contractId,
+          network,
+        );
+        if (enriched !== base) {
+          setOrganized(enriched);
+        }
+      } catch {
+        // Keep base organized data — CCTP is optional display only.
+      }
     } catch (e) {
       setRaw(null);
       setOrganized(null);
