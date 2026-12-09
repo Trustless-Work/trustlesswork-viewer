@@ -10,7 +10,7 @@ Repo: `Trustless-Work/trustlesswork-smart-contract-stellar`
 
 - The **receiver** can choose to collect their share in native USDC on another chain, instead of on Stellar.
 - On release, the contract burns that share on Stellar via Circle's `TokenMessengerMinter` (CCTP v2). Then Circle's **Forwarding Service** mints it on the destination chain. The receiver does not sign anything or pay gas on the destination chain.
-- The escrow still lives on Stellar. Roles, funding, approvals, milestones, and disputes do not change. Only the receiver's share crosses chains.
+- The escrow still lives on Stellar. Roles, funding, approvals, milestones, and disputes do not change. On release, only the receiver's share crosses chains. In a dispute resolution or a withdrawal of remaining funds, the dispute resolver can send any entry to another chain.
 - It exists in Single Release and Multi Release. In Multi Release the destination is **per milestone**.
 - CCTP functions live on their own branches, outside the `*-develop-v2` and `*-main-v2` branches that go into the audit.
 
@@ -117,7 +117,12 @@ Applies to `release_funds` and `approve_and_release_milestones`, in Single Relea
 
 The destination is not cleared after release.
 
-`resolve_dispute` and `withdraw_remaining_funds` always pay on Stellar and ignore the destination.
+`resolve_dispute` and `withdraw_remaining_funds` ignore the registered destination. Since 2026-12-04 the dispute resolver can instead call `resolve_dispute_cross_chain` / `withdraw_remaining_cross_chain`, which take the usual Stellar `distributions` plus a list of cross-chain payouts `{amount, destination_domain, mint_recipient, max_fee}`:
+
+- A cross-chain payout needs no Stellar address, and nothing about it is stored in the escrow.
+- At most 5 per transaction, and each `max_fee` is capped at 10% of what that entry receives after fees.
+- Fees are paid on Stellar first. The 7th-decimal remainder of a cross-chain payout goes to the escrow's platform address.
+- Each payout is a separate burn through the same `TokenMessengerMinter` and emits a `tw_cctp_payout` event (`engagement_id`, `amount`, `destination_domain`, `mint_recipient`).
 
 ---
 
@@ -155,7 +160,7 @@ The destination is not cleared after release.
 |                                    | `*-develop-v2-cctp` (testnet)                                                                                                           | `*-main-v2-cctp` (mainnet)                                                    |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `TokenMessengerMinter`             | `CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP`                                                                              | `CAE2G5Z77UP7GYPYGFOWFGW7C7J6I4YP2AFGSADRKQY62SYUFLPNFTXL`                    |
-| Trustless Work fee address         | `trustless_work_address` parameter on `release_funds`, `approve_and_release_milestones`, `resolve_dispute`, and `withdraw_remaining_funds` | hardcoded: `GBWWSOATPLIC72ZBOIM7WJCT7VCAHNWW4QUBZ2H4FORMCCIUM5ZVKSZN`         |
+| Trustless Work fee address         | `trustless_work_address` parameter on `release_funds`, `approve_and_release_milestones`, `resolve_dispute`, `withdraw_remaining_funds` and their `*_cross_chain` variants | hardcoded: `GBWWSOATPLIC72ZBOIM7WJCT7VCAHNWW4QUBZ2H4FORMCCIUM5ZVKSZN`         |
 
 The rest of the code is the same.
 
