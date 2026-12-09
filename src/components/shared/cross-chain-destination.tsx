@@ -20,8 +20,8 @@ interface CrossChainDestinationBlockProps {
 }
 
 /**
- * Shows a registered CCTP payout destination.
- * Render only when a destination exists — unset = Stellar payout (no UI).
+ * Shows a receiver-registered CCTP destination (release only).
+ * Dispute/withdraw cross-chain entries are never stored and are not shown here.
  */
 export const CrossChainDestinationBlock = ({
   destination,
@@ -83,10 +83,7 @@ export const CrossChainDestinationBlock = ({
             withTooltip={false}
           />
           <span className="text-xs font-medium leading-none text-foreground">
-            Cross-chain payout
-          </span>
-          <span className="font-mono text-[10px] uppercase leading-none tracking-wide text-muted-foreground">
-            CCTP
+            Receiver release destination
           </span>
           <InfoTooltip content={FIELD_TOOLTIPS.cross_chain_destination} />
         </div>
@@ -110,10 +107,10 @@ export const CrossChainDestinationBlock = ({
         />
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className="truncate text-sm font-medium leading-none">
-            Cross-chain payout
+            Receiver release destination
           </span>
           <span className="shrink-0 rounded-4xl border border-border px-1.5 py-0.5 font-mono text-[10px] uppercase leading-none tracking-wide text-muted-foreground">
-            CCTP · {destination.domainName}
+            Release · {destination.domainName}
           </span>
           <InfoTooltip content={FIELD_TOOLTIPS.cross_chain_destination} />
         </div>

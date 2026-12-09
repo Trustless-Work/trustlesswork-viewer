@@ -25,6 +25,7 @@ import type { OrganizedEscrowData } from "@/mappers/escrow-mapper";
 import { FIELD_TOOLTIPS } from "@/lib/escrow-constants";
 import { InfoTooltip } from "@/components/shared/info-tooltip";
 import { CrossChainDestinationBlock } from "@/components/shared/cross-chain-destination";
+import { CctpCapabilitiesNote } from "@/components/shared/cctp-capabilities";
 import { CctpChainsSummary } from "@/components/shared/cctp-chain-icon";
 import { collectCctpChainSummary } from "@/lib/cctp";
 import { ADDRESS_CHARS } from "@/lib/format-address";
@@ -139,12 +140,17 @@ export const TitleCard = ({
     trustline,
     crossChainDestination,
     milestones,
+    cctpCapabilities,
   } = organized;
 
   const cctpChains = collectCctpChainSummary({
     crossChainDestination,
     milestones,
   });
+  const showCctpCapabilities =
+    Boolean(cctpCapabilities?.receiverDestination) ||
+    Boolean(cctpCapabilities?.disputePayouts) ||
+    Boolean(crossChainDestination);
 
   const symbol = trustline.assetCode;
   const amount = properties.amount ?? "0.00";
@@ -249,6 +255,12 @@ export const TitleCard = ({
               addressSize === "sm" ? ADDRESS_CHARS.sm : ADDRESS_CHARS.lg
             }
           />
+        </div>
+      ) : null}
+
+      {showCctpCapabilities ? (
+        <div className="mt-4">
+          <CctpCapabilitiesNote capabilities={cctpCapabilities} />
         </div>
       ) : null}
 

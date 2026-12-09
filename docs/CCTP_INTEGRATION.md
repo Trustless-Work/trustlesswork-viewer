@@ -168,9 +168,18 @@ The rest of the code is the same.
 
 ## 9. Deployments
 
-### Testnet, current (2026-11-26)
+### Testnet, current (2026-12-08) — dispute / withdraw cross-chain
 
-Built from `95c08ce` and `65ec880`. They currently run the same code as mainnet, aside from the two differences in section 8.
+Supports receiver destinations **and** cross-chain entries on Resolve Dispute / Withdraw Remaining Funds. See `docs/CCTP_DISPUTE_WITHDRAW_FRONTEND.md`.
+
+|                | Factory                                                    | WASM hash                                                          |
+| -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ |
+| Single Release | `CD4UZWN7MRMW7B6C74F6ES4YMKTZGGN6UBRSDCA5QKNQSRZYS6EPTZEQ` | `20acea4875ad1fa39b538e922f2561b5df7685cafe871958e87693e6d259b9c3` |
+| Multi Release  | `CCDDHX3DIEMW7LPXYSJ5QDNCRDGH7POPWT5FTKJY65KUMT5IYJUKNG4W` | `e0cfb835862c4bef48e4f308b08d2a4b2fcd163a4ceb6c6e608b9afa604a65bf` |
+
+### Testnet, previous (2026-11-26) — receiver destination only
+
+Built from `95c08ce` and `65ec880`. Escrows from these factories still work; dispute/withdraw cross-chain entries return `409 CCTP_NOT_SUPPORTED_BY_ESCROW`.
 
 |                | Factory                                                    | WASM hash                                                          |
 | -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -186,7 +195,9 @@ Still on the network, and escrows created with them do not change. Their code pr
 | Single Release | `CAQUNA2YWNNYFWA4IRUXVZNZ64RARQV5UK3MSQLWIEUF6V7XTITMSOXR` | `28b9c93555699feb29a4170ff02eee7212aa1fed45e7a3f41b189024c72be243` |
 | Multi Release  | `CCU3ZMVBVOVM3JDOD7GKVI5EZ72BK7LG5H4CPCRDFL3DYWFFIAKBYF4X` | `9539d85456a010bed9f79b069d9ec0adaeab959f9bc3d96c5e973892fbdf1597` |
 
-### Mainnet (2026-11-24)
+### Mainnet (2026-11-24) — receiver destination only
+
+Dispute/withdraw cross-chain entries are **not** on mainnet yet. Placeholders once deployed: `<MAINNET_SINGLE_FACTORY>` / `<MAINNET_MULTI_FACTORY>`.
 
 |                | Factory                                                    | WASM hash                                                          | Built from |
 | -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ | ---------- |
@@ -262,10 +273,25 @@ The other five cases from 2026-11-19 were:
 
 ---
 
-## 12. What the contract does not cover today
+## 12. Viewer notes (trustlesswork-viewer)
 
+The viewer is **read-only**. It does not build resolve/withdraw transactions. It does:
+
+- Read the stored **receiver** destination via persistent `CrossChainDestination` (release only).
+- Classify the escrow **wasm hash** against known factories (receiver-only vs dispute/withdraw CCTP).
+- Detect Circle USDC by SAC address.
+- Label and enrich `tw_cctp_payout` events (chain name + decoded mint recipient).
+
+It cannot show dispute/withdraw destinations in escrow state — those are **not stored**. Historical burns appear only as `tw_cctp_payout` events while the RPC retention window covers them.
+
+Full action UI rules: `docs/CCTP_DISPUTE_WITHDRAW_FRONTEND.md`.
+
+---
+
+## 13. What the contract does not cover today
+
+- **No mainnet dispute/withdraw CCTP:** mainnet factories (2026-11-24) support receiver destinations only.
 - **No mainnet proof:** mainnet factories are deployed and verified, but there is no record of a CCTP release on mainnet.
-- **No proof with current testnet factories:** the six end-to-end cases used the previous factories, and there is no record of tests with the 2026-11-26 ones.
 - **Not atomic:** the Stellar release and the destination mint are separate steps. If forwarding fails, the release has already happened and nothing detects that today. Because `destination_caller` is zero, anyone could complete the mint manually with `receiveMessage`, but that has not been tested.
 - **No Solana proof:** the contract accepts domain 5, but no end-to-end payment to Solana has been done.
 - **Destination at escrow creation:** does not exist. The receiver registers it after the escrow is created.

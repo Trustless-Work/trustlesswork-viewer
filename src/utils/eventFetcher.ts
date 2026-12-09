@@ -1,4 +1,8 @@
 import { Contract } from "@stellar/stellar-sdk";
+import {
+  decodeMintRecipient,
+  getCctpDomainName,
+} from "@/lib/cctp";
 import { ADDRESS_CHARS, formatAddress } from "@/lib/format-address";
 import { getNetworkConfig, type NetworkType } from "@/lib/network-config";
 import {
@@ -21,6 +25,7 @@ const EVENT_LABELS: Record<string, string> = {
   tw_ms_dispute: "Milestone Dispute",
   tw_ms_resolve: "Milestone Resolved",
   tw_ms_release: "Milestone Released",
+  tw_cctp_payout: "CCTP Payout",
 };
 
 export interface EscrowEvent {
@@ -215,6 +220,62 @@ function eventLabel(name: string): string {
   return EVENT_LABELS[name] ?? name.replace(/^tw_/, "").replace(/_/g, " ");
 }
 
+function readMapRaw(
+  valueJson: unknown,
+): Record<string, unknown> {
+  if (!isRecord(valueJson) || !Array.isArray(valueJson.map)) return {};
+  const record: Record<string, unknown> = {};
+  for (const entry of valueJson.map) {
+    if (!isRecord(entry)) continue;
+    const key = scValJsonToDisplay(entry.key);
+    if (key && key !== "—") record[key] = entry.val;
+  }
+  return record;
+}
+
+/**
+ * Enrich `tw_cctp_payout` summaries: domain → chain name, mint_recipient → address.
+ */
+function enrichCctpPayoutSummary(
+  valueJson: unknown,
+  summary: { key: string; value: string }[],
+): { key: string; value: string }[] {
+  const raw = readMapRaw(valueJson);
+  const domainVal = raw.destination_domain;
+  const domain =
+    isRecord(domainVal) && typeof domainVal.u32 === "number"
+      ? domainVal.u32
+      : null;
+
+  const recipientVal = raw.mint_recipient;
+  const mintHex =
+    isRecord(recipientVal) && typeof recipientVal.bytes === "string"
+      ? recipientVal.bytes
+      : null;
+
+  const next = summary.map((row) => {
+    if (row.key === "destination_domain" && domain != null) {
+      return {
+        key: "destination_domain",
+        value: `${getCctpDomainName(domain)} (${domain})`,
+      };
+    }
+    if (row.key === "mint_recipient" && mintHex && domain != null) {
+      try {
+        return {
+          key: "mint_recipient",
+          value: decodeMintRecipient(mintHex, domain),
+        };
+      } catch {
+        return row;
+      }
+    }
+    return row;
+  });
+
+  return next;
+}
+
 function normalizeEvent(row: RpcEventRow): EscrowEvent | null {
   const txHash = typeof row.txHash === "string" ? row.txHash : "";
   const ledger = typeof row.ledger === "number" ? row.ledger : 0;
@@ -231,6 +292,10 @@ function normalizeEvent(row: RpcEventRow): EscrowEvent | null {
     if (display && display !== "—") {
       summary = [{ key: "data", value: display }];
     }
+  }
+
+  if (name === "tw_cctp_payout") {
+    summary = enrichCctpPayoutSummary(row.valueJson, summary);
   }
 
   return {

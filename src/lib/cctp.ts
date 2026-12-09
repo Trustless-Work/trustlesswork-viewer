@@ -1,6 +1,10 @@
 /**
  * Circle CCTP (cross-chain payout) helpers for escrow viewer display.
- * Destination is stored on-chain as `CrossChainDestination` and is not indexed.
+ *
+ * Two independent features:
+ * 1. **Receiver destination** — stored on-chain; used on release only.
+ * 2. **Dispute / withdraw payouts** — per-transaction only; never stored.
+ *    See docs/CCTP_INTEGRATION.md and the dispute-withdraw frontend guide.
  */
 
 /** CCTP destination domains accepted by Trustless Work contracts. */
@@ -15,6 +19,92 @@ export const CCTP_DOMAIN_NAMES = {
 } as const;
 
 export type CctpDomainId = keyof typeof CCTP_DOMAIN_NAMES;
+
+/** Circle USDC Stellar Asset Contract IDs (token address, not the name). */
+export const CIRCLE_USDC_SAC = {
+  testnet: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  mainnet: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+} as const;
+
+/**
+ * Escrow WASM hashes that support dispute/withdraw cross-chain entries
+ * (factories of 2026-12-08 on testnet). Mainnet not deployed yet.
+ */
+export const CCTP_DISPUTE_PAYOUT_WASM_HASHES = new Set([
+  // testnet single — 2026-12-08
+  "20acea4875ad1fa39b538e922f2561b5df7685cafe871958e87693e6d259b9c3",
+  // testnet multi — 2026-12-08
+  "e0cfb835862c4bef48e4f308b08d2a4b2fcd163a4ceb6c6e608b9afa604a65bf",
+]);
+
+/**
+ * Escrow WASM hashes known to support receiver-registered destinations
+ * (release CCTP) but not dispute/withdraw cross-chain entries.
+ */
+export const CCTP_RECEIVER_ONLY_WASM_HASHES = new Set([
+  // testnet current (2026-11-26)
+  "06c502e3821749576526013f479a202e03a0f4f827e30db91e6c3b4d0d8e66ae",
+  "fbf8d3b734469893e804539cf15f544d2dd2af4585b7f783428807a290c03707",
+  // testnet previous (2026-11-18)
+  "28b9c93555699feb29a4170ff02eee7212aa1fed45e7a3f41b189024c72be243",
+  "9539d85456a010bed9f79b069d9ec0adaeab959f9bc3d96c5e973892fbdf1597",
+  // mainnet (2026-11-24) — receiver destination only
+  "48cc3fae079fe0c959fd6049539c87737bdccace368f2f910988d443624b3deb",
+  "4cb1fd3e443dbdfca99299dfad1529a56e97f5c39da62381a39202bdef6f4a26",
+]);
+
+export type CctpWasmSupport = "dispute-payouts" | "receiver-destination" | "unknown";
+
+export interface CctpCapabilities {
+  wasmHash: string | null;
+  wasmSupport: CctpWasmSupport;
+  /** Receiver can register a stored destination used on release. */
+  receiverDestination: boolean;
+  /** Dispute resolver can send resolve/withdraw entries cross-chain (per tx). */
+  disputePayouts: boolean;
+  /** Escrow trustline SAC is Circle USDC for this network. */
+  circleUsdc: boolean;
+}
+
+export function classifyCctpWasm(wasmHash: string | null | undefined): CctpWasmSupport {
+  if (!wasmHash) return "unknown";
+  const hash = wasmHash.toLowerCase();
+  if (CCTP_DISPUTE_PAYOUT_WASM_HASHES.has(hash)) return "dispute-payouts";
+  if (CCTP_RECEIVER_ONLY_WASM_HASHES.has(hash)) return "receiver-destination";
+  return "unknown";
+}
+
+export function isCircleUsdcSac(
+  contractId: string | null | undefined,
+  network: "testnet" | "mainnet",
+): boolean {
+  if (!contractId) return false;
+  return contractId === CIRCLE_USDC_SAC[network];
+}
+
+export function buildCctpCapabilities(input: {
+  wasmHash: string | null;
+  network: "testnet" | "mainnet";
+  tokenContractId: string | null | undefined;
+  /** True when a destination is already stored (proves receiver CCTP path exists). */
+  hasStoredDestination?: boolean;
+}): CctpCapabilities {
+  const wasmSupport = classifyCctpWasm(input.wasmHash);
+  const circleUsdc = isCircleUsdcSac(input.tokenContractId, input.network);
+  const disputePayouts = wasmSupport === "dispute-payouts";
+  const receiverDestination =
+    disputePayouts ||
+    wasmSupport === "receiver-destination" ||
+    Boolean(input.hasStoredDestination);
+
+  return {
+    wasmHash: input.wasmHash,
+    wasmSupport,
+    receiverDestination,
+    disputePayouts,
+    circleUsdc,
+  };
+}
 
 /** Official-style chain icons under `/public/chains`. */
 export const CCTP_DOMAIN_ICONS = {

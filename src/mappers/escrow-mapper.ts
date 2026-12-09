@@ -10,13 +10,13 @@ import {
   type TrustlineInfo,
 } from "@/lib/trustline";
 import type { NetworkType } from "@/lib/network-config";
-import type { CrossChainDestination } from "@/lib/cctp";
+import type { CctpCapabilities, CrossChainDestination } from "@/lib/cctp";
 
 export type EscrowType = "single-release" | "multi-release";
 export type EscrowContractVersion = "v1" | "v2";
 export type EscrowExtractedValue = string | { label: string; url: string };
 export type { TrustlineInfo };
-export type { CrossChainDestination };
+export type { CrossChainDestination, CctpCapabilities };
 
 export interface EscrowRole {
   key: string;
@@ -73,8 +73,11 @@ export interface OrganizedEscrowData {
   /**
    * Single-release: escrow-level CCTP destination when the receiver registered one.
    * Multi-release destinations live on each milestone instead.
+   * Used on release only — dispute/withdraw destinations are never stored.
    */
   crossChainDestination?: CrossChainDestination | null;
+  /** Best-effort CCTP feature flags from wasm hash + Circle USDC trustline. */
+  cctpCapabilities?: CctpCapabilities | null;
 }
 
 /* ---------------- helpers ---------------- */

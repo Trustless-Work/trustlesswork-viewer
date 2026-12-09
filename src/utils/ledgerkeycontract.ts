@@ -199,6 +199,59 @@ export async function getLedgerKeyContractCode(
 }
 
 /**
+ * Read the deployed WASM hash from the contract instance (`executable.wasm`).
+ * Soft-fails to null when the instance is missing or unreadable.
+ */
+export async function getContractWasmHash(
+  contractId: string,
+  network: NetworkType = "testnet",
+): Promise<string | null> {
+  const { rpcUrl } = getNetworkConfig(network);
+
+  let instanceKeyBase64: string;
+  try {
+    instanceKeyBase64 = new Contract(contractId).getFootprint().toXDR("base64");
+  } catch {
+    return null;
+  }
+
+  try {
+    const res = await fetch(rpcUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 8675312,
+        method: "getLedgerEntries",
+        params: {
+          keys: [instanceKeyBase64],
+          xdrFormat: "json",
+        },
+      }),
+    });
+
+    if (!res.ok) return null;
+
+    const json = await res.json();
+    if (json.error || !json.result?.entries?.length) return null;
+
+    const executable =
+      json.result.entries[0]?.dataJson?.contract_data?.val?.contract_instance
+        ?.executable;
+    const wasm =
+      typeof executable?.wasm === "string"
+        ? executable.wasm
+        : typeof executable?.wasm_hash === "string"
+          ? executable.wasm_hash
+          : null;
+
+    return wasm ? String(wasm).toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Read optional `DataKey::FundedAmount` (v2 persistent). Absent before first fund.
  * Returns the raw EscrowValue (typically i128) or null when the key is missing.
  */
